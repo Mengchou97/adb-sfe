@@ -321,6 +321,9 @@
     @media print {
       body { background: none; padding: 0; }
       .toolbar { display: none !important; }
+      input::placeholder { color: transparent; }
+      body.blank-pdf #photoPlaceholder,
+      body.blank-pdf #photoPreview { display: none !important; }
       .a4-page {
         box-shadow: none;
         margin: 0;
@@ -339,6 +342,7 @@
     <div class="toolbar-title">ពាក្យសុំចុះឈ្មោះចូលរៀន (ទម្រង់រួមបញ្ចូល ១ ទំព័រ - NPIC ADB-SFE)</div>
     <div class="toolbar-actions">
       <button type="button" class="btn-reset" onclick="resetForm()">សម្អាតទិន្នន័យ</button>
+      <button type="button" class="btn-print" onclick="printBlankPdf()">📄 PDF ទទេ</button>
       <button type="button" class="btn-print" onclick="window.print()">🖨️ បោះពុម្ព / PDF</button>
       <button type="button" class="btn-docx" onclick="exportToDocx()">📄 ទាញយកជា Word (.docx)</button>
     </div>
@@ -419,8 +423,8 @@
         <div class="field">
           <label>ស្ថានភាពគ្រួសារ៖</label>
           <span class="check-line" style="margin:0;">
-            <label class="check-label"><input type="radio" name="marital" value="នៅលីវ" checked /> នៅលីវ</label>
-            <label class="check-label"><input type="radio" name="marital" value="មានគ្រួសារ" /> មានគ្រួសារ</label>
+            <label class="check-label"><input type="checkbox" id="maritalSingle" checked /> នៅលីវ</label>
+            <label class="check-label"><input type="checkbox" id="maritalFamily" /> មានគ្រួសារ</label>
           </span>
         </div>
       </div>
@@ -586,10 +590,48 @@
         el.value = defaults[el.id] !== undefined ? defaults[el.id] : '';
       });
       document.getElementById('gender').value = 'ប្រុស';
+      document.getElementById('maritalSingle').checked = true;
+      document.getElementById('maritalFamily').checked = false;
       document.getElementById('sigNameDisplay').textContent = 'ឈ្មោះ៖ .........................................';
       uploadedPhotoBase64 = null;
       document.getElementById('photoPreview').style.display = 'none';
       document.getElementById('photoPlaceholder').style.display = 'block';
+    }
+
+    function printBlankPdf() {
+      const controls = Array.from(document.querySelectorAll(
+        'input[type="text"], input[type="tel"], input[type="checkbox"], input[type="radio"], select'
+      )).map(control => ({
+        control,
+        value: control.value,
+        checked: control.checked,
+        selectedIndex: control.selectedIndex,
+      }));
+
+      const signatureName = document.getElementById('sigNameDisplay');
+      const signatureNameText = signatureName.textContent;
+      try {
+        document.body.classList.add('blank-pdf');
+        controls.forEach(({ control }) => {
+          if (control.type === 'checkbox' || control.type === 'radio') {
+            control.checked = false;
+          } else if (control.tagName === 'SELECT') {
+            control.selectedIndex = -1;
+          } else {
+            control.value = '';
+          }
+        });
+        signatureName.textContent = 'ឈ្មោះ៖ .........................................';
+        window.print();
+      } finally {
+        controls.forEach(({ control, value, checked, selectedIndex }) => {
+          control.value = value;
+          control.checked = checked;
+          if (control.tagName === 'SELECT') control.selectedIndex = selectedIndex;
+        });
+        signatureName.textContent = signatureNameText;
+        document.body.classList.remove('blank-pdf');
+      }
     }
 
     function base64ToUint8Array(dataUrl) {
@@ -618,7 +660,6 @@
         return el && el.value.trim() ? el.value.trim() : fallback;
       };
       const chk = (id) => (document.getElementById(id).checked ? '☑' : '☐');
-      const maritalVal = document.querySelector('input[name="marital"]:checked')?.value || 'នៅលីវ';
 
       const nameKh = val('nameKh', '........................................');
       const nameEn = val('nameEn', '........................................').toUpperCase();
@@ -782,7 +823,7 @@
               spacing: { after: 55 },
               children: [
                 kh(`កើតនៅថ្ងៃទី ${dobDay} ខែ ${dobMonth} ឆ្នាំ ${dobYear}`),
-                kh(`      ស្ថានភាពគ្រួសារ៖ ${maritalVal === 'នៅលីវ' ? '☑ នៅលីវ   ☐ មានគ្រួសារ' : '☐ នៅលីវ   ☑ មានគ្រួសារ'}`),
+                kh(`      ស្ថានភាពគ្រួសារ៖ ${chk('maritalSingle')} នៅលីវ   ${chk('maritalFamily')} មានគ្រួសារ`),
               ],
             }),
             new Paragraph({
