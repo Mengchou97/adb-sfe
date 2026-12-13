@@ -97,8 +97,12 @@
     .btn-docx:hover { background: var(--btn-docx-hover); }
     .btn-print { background: var(--btn-print); color: #fff; }
     .btn-print:hover { background: var(--btn-print-hover); }
+    .btn-submit { background: #047857; color: #fff; }
+    .btn-submit:hover { background: #065f46; }
+    .btn-submit:disabled { cursor: wait; opacity: 0.65; }
     .btn-reset { background: #e5e7eb; color: #1f2937; }
     .btn-reset:hover { background: #d1d5db; }
+    #sheetSubmitStatus { color: #374151; font-size: 12px; }
 
     /* A4 Sheet */
     .a4-page {
@@ -345,6 +349,8 @@
       <button type="button" class="btn-print" onclick="printBlankPdf()">📄 PDF ទទេ</button>
       <button type="button" class="btn-print" onclick="window.print()">🖨️ បោះពុម្ព / PDF</button>
       <button type="button" class="btn-docx" onclick="exportToDocx()">📄 ទាញយកជា Word (.docx)</button>
+      <button type="button" class="btn-submit" id="sheetSubmitButton" onclick="submitRegistration()">ផ្ញើពាក្យសុំ</button>
+      <span id="sheetSubmitStatus" role="status" aria-live="polite"></span>
     </div>
   </div>
 
@@ -548,7 +554,11 @@
     </div>
   </div>
 
+  <iframe id="sheetResponseFrame" name="sheetResponseFrame" title="Google Sheets submission response" hidden></iframe>
+
   <script>
+    const SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxhYn9PmoAZfJecu-AxkLkS8D8zbLp1RD39fIkGeVJC4vXkbc8uB8Xwz0fF0p_4EADycA/exec';
+    let pendingSheetSubmission = null;
     let uploadedPhotoBase64 = null;
 
     document.getElementById('nameKh').addEventListener('input', function () {
@@ -642,6 +652,77 @@
         bytes[i] = binaryString.charCodeAt(i);
       }
       return bytes;
+    }
+
+    function finishSheetSubmission(message, isError) {
+      if (!pendingSheetSubmission) return;
+      clearTimeout(pendingSheetSubmission.timeoutId);
+      pendingSheetSubmission.form.remove();
+      pendingSheetSubmission.button.disabled = false;
+      const status = document.getElementById('sheetSubmitStatus');
+      status.textContent = message;
+      status.style.color = isError ? '#b91c1c' : '#047857';
+      pendingSheetSubmission = null;
+    }
+
+    window.addEventListener('message', function (event) {
+      const result = event.data;
+      if (!pendingSheetSubmission || !result ||
+          result.type !== 'registration-submit-result' ||
+          result.requestId !== pendingSheetSubmission.requestId) return;
+      finishSheetSubmission(result.message, !result.ok);
+    });
+
+    function submitRegistration() {
+      if (!SHEETS_WEB_APP_URL) {
+        alert('សូមកំណត់ Google Apps Script Web App URL ក្នុង registration.html ជាមុនសិន។');
+        return;
+      }
+      if (pendingSheetSubmission) return;
+
+      const data = {};
+      document.querySelectorAll('.a4-page input:not([type="file"]), .a4-page select').forEach(control => {
+        data[control.id] = control.type === 'checkbox' ? control.checked : control.value.trim();
+      });
+
+      const requestId = crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = SHEETS_WEB_APP_URL;
+      form.target = 'sheetResponseFrame';
+      form.hidden = true;
+
+      [['payload', JSON.stringify(data)], ['requestId', requestId]].forEach(([name, value]) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      });
+      document.body.appendChild(form);
+
+      const button = document.getElementById('sheetSubmitButton');
+      button.disabled = true;
+      const status = document.getElementById('sheetSubmitStatus');
+      status.textContent = 'កំពុងផ្ញើ...';
+      status.style.color = '#374151';
+      pendingSheetSubmission = {
+        requestId,
+        form,
+        button,
+        timeoutId: setTimeout(() => {
+          finishSheetSubmission('មិនទទួលបានការឆ្លើយតប។ សូមពិនិត្យ Google Sheet មុនពេលផ្ញើម្ដងទៀត។', true);
+        }, 30000),
+      };
+
+      try {
+        form.submit();
+      } catch (error) {
+        console.error(error);
+        finishSheetSubmission('ផ្ញើមិនបានសម្រេច។ សូមព្យាយាមម្ដងទៀត។', true);
+      }
     }
 
     async function exportToDocx() {
