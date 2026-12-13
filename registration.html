@@ -496,7 +496,7 @@
     <div class="row" style="margin-top:6px;">
         <div class="field w-full">
           <label><strong>ជំនាញឯកទេស ៖</strong></label>
-          <input type="text" id="faculty" value="Web Design" />
+          <input type="text" id="major" value="Web Design" />
         </div>
       </div>
 
@@ -884,7 +884,7 @@
               spacing: { after: 55 },
               children: [
                 kh('ជំនាញឯកទេស ៖   ', { bold: true }),
-                kh(`${chk('majorNet')} Computer Network      ${chk('majorWeb')} Web Design`),
+                kh(val('major'), { bold: true }),
               ],
             }),
             new Paragraph({
