@@ -35,6 +35,10 @@ function doPost(e) {
 
   try {
     const rawPayload = e && e.parameter ? e.parameter.payload : '';
+    if (!rawPayload) {
+      response.message = 'មិនទទួលបានទិន្នន័យ។ សូមផ្ញើតាមប៊ូតុងក្នុងគេហទំព័រ។';
+      throw new Error('Missing submission payload. Submit through the website, not the editor.');
+    }
     if (typeof rawPayload !== 'string' || rawPayload.length > MAX_PAYLOAD_LENGTH) {
       throw new Error('Invalid or oversized submission.');
     }
